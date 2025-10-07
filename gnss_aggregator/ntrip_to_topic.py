@@ -96,6 +96,19 @@ class NtripToTopic(Node):
             f"Connecting to {self.caster}:{self.port}/{self.mount} ({'HTTP/1.0' if self.http10 else 'HTTP/1.1'})"
         )
         s = socket.create_connection((self.caster, self.port), timeout=10)
+        # TCP keepalive против idle-разрывов (Linux)
+        try:
+            s.setsockopt(socket.SOL_SOCKET, socket.SO_KEEPALIVE, 1)
+            if hasattr(socket, "TCP_KEEPIDLE"):
+                s.setsockopt(socket.IPPROTO_TCP, socket.TCP_KEEPIDLE, 60)   # сек до 1-й пробы
+            if hasattr(socket, "TCP_KEEPINTVL"):
+                s.setsockopt(socket.IPPROTO_TCP, socket.TCP_KEEPINTVL, 10)  # интервал проб
+            if hasattr(socket, "TCP_KEEPCNT"):
+                s.setsockopt(socket.IPPROTO_TCP, socket.TCP_KEEPCNT, 5)     # число проб
+        except Exception as e:
+            self.get_logger().warn(f"TCP keepalive setup failed: {e}")
+
+
         s.settimeout(10)
         s.sendall(self._http_req())
 
